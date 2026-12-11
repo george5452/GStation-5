@@ -134,43 +134,35 @@ Copy-Item `
 
 Write-Host "[6] Creating ISO..."
 
-$isoTool = $null
+# GSTATION 5 - MICROSOFT OSCDIMG ISO BUILDER
 
-foreach ($name in @("xorriso", "mkisofs", "genisoimage")) {
-    if (Get-Command $name -ErrorAction SilentlyContinue) {
-        $isoTool = $name
-        break
-    }
-}
+Write-Host "[6] Creating GStation ISO..."
 
-if (!$isoTool) {
-    Write-Host ""
-    Write-Host "BOOTABLE IMG CREATED!" -ForegroundColor Green
-    Write-Host "ISO authoring utility not found." -ForegroundColor Yellow
-    Write-Host "The IMG can already be tested in a BIOS virtual machine."
-    exit 0
+$adk = "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit"
+
+$tool = Get-ChildItem $adk -Filter oscdimg.exe -Recurse -File -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+
+if (-not $tool) {
+    throw "OSCDIMG not found in Windows ADK Deployment Tools."
 }
 
-if ($isoTool -eq "xorriso") {
-    & xorriso -as mkisofs `
-        -V GSTATION5 `
-        -b GStation.img `
-        -c boot.cat `
-        -o "$PSScriptRoot\build\GStation5.iso" `
-        "$PSScriptRoot\build\iso"
-}
-else {
-    & $isoTool `
-        -V GSTATION5 `
-        -b GStation.img `
-        -c boot.cat `
-        -o "$PSScriptRoot\build\GStation5.iso" `
-        "$PSScriptRoot\build\iso"
-}
+$boot = Join-Path $PSScriptRoot "build\GStation.img"
+$isoRoot = Join-Path $PSScriptRoot "build\iso"
+$output = Join-Path $PSScriptRoot "build\GStation5.iso"
+
+New-Item -ItemType Directory -Force $isoRoot | Out-Null
+
+Copy-Item $boot (Join-Path $isoRoot "GStation.img") -Force
+
+& $tool.FullName -m -p0 "-b$boot" $isoRoot $output
 
 if ($LASTEXITCODE -ne 0) {
-    throw "ISO creation failed"
+    throw "OSCDIMG failed to create ISO."
 }
+
+Write-Host "GStation ISO created!" -ForegroundColor Green
+Write-Host $output
 
 Write-Host ""
 Write-Host "GSTATION 5 BUILD COMPLETE!" -ForegroundColor Green
